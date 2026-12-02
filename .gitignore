@@ -1,0 +1,24 @@
+# Databricks bundle state and local caches
+.databricks/
+.bundle/
+
+# Credentials — never commit
+.databrickscfg
+*.env
+.env*
+*token*
+
+# Downloaded source data (uploaded to the volume, not stored in Git)
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

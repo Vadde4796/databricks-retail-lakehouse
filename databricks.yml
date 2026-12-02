@@ -1,0 +1,30 @@
+# Retail Lakehouse — Databricks Asset Bundle
+#
+# Validate: databricks bundle validate -p azure-retail
+# Deploy:   databricks bundle deploy   -p azure-retail
+#
+# Resources (pipelines, jobs, dashboards) live in resources/*.yml and are added phase by phase.
+
+bundle:
+  name: retail_lakehouse
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for this project
+    default: retail_dev
+  landing_volume_path:
+    description: Root folder of the landing volume
+    default: /Volumes/retail_dev/landing/raw_files
+  warehouse_id:
+    description: Serverless SQL warehouse used for SQL tasks (sql_wh, 2X-Small, auto-stops after 10 min)
+    default: <warehouse-id>
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://<workspace>.azuredatabricks.net
