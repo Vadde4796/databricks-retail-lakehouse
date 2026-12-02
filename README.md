@@ -7,6 +7,7 @@ Lakeflow pipelines and Jobs.
 Data: dunnhumby **The Complete Journey** (loyalty-card retail data), sampled to 10k–20k records,
 plus generated stores, inventory and member changes.
 
+See [docs/BUILD_LOG.md](docs/BUILD_LOG.md) for what was built in each phase, problems hit, and results.
 
 ## Project layout
 
