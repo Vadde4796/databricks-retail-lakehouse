@@ -1,0 +1,33 @@
+# Bronze ingestion: the three ingestion methods side by side.
+#   copy_into      -> stores, products, campaign_descriptions      (COPY INTO, batch, idempotent)
+#   autoloader     -> transactions                                 (Auto Loader, availableNow)
+#   bronze_pipeline-> members_changes, inventory, promotions, ...  (Lakeflow streaming tables)
+# All on serverless compute.
+
+resources:
+  jobs:
+    bronze_ingestion:
+      name: bronze_ingestion
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: copy_into_reference
+          notebook_task:
+            notebook_path: ../src/notebooks/03_bronze_copy_into.py
+            base_parameters:
+              catalog: ${var.catalog}
+              landing: ${var.landing_volume_path}
+
+        - task_key: autoloader_transactions
+          # Schema evolution (addNewColumns) stops the stream once when a new column appears;
+          # the retry picks up the new schema and continues.
+          max_retries: 2
+          min_retry_interval_millis: 10000
+          notebook_task:
+            notebook_path: ../src/notebooks/04_bronze_autoloader_transactions.py
+            base_parameters:
+              catalog: ${var.catalog}
+              landing: ${var.landing_volume_path}
+
+        - task_key: bronze_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.bronze_streaming.id}

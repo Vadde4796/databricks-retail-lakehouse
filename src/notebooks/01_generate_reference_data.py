@@ -42,6 +42,9 @@ def out(folder: str, filename: str) -> str:
 
 tx = pd.read_parquet(f"{SEED}/transactions.parquet")
 
+# Folders that only receive files later in the replay; created now so streaming readers can start.
+os.makedirs(f"{LANDING}/coupon_redemptions", exist_ok=True)
+
 # COMMAND ----------
 
 # MAGIC %md ## Stores (generated)

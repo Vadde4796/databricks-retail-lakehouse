@@ -15,3 +15,7 @@ CREATE SCHEMA IF NOT EXISTS retail_dev.ops     COMMENT 'Data-quality results, qu
 
 CREATE VOLUME IF NOT EXISTS retail_dev.landing.raw_files
   COMMENT 'Landing zone: one folder per source (transactions, products, demographics, ...)';
+
+-- Phase 2: streaming checkpoints and Auto Loader schema tracking
+CREATE VOLUME IF NOT EXISTS retail_dev.ops.checkpoints
+  COMMENT 'Streaming checkpoints and Auto Loader schema tracking';

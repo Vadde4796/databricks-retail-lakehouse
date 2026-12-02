@@ -1,0 +1,15 @@
+# Bronze Lakeflow pipeline: streaming tables over the landing volume (read_files).
+resources:
+  pipelines:
+    bronze_streaming:
+      name: bronze_streaming
+      catalog: ${var.catalog}
+      schema: bronze
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      configuration:
+        landing_path: ${var.landing_volume_path}
+      libraries:
+        - file:
+            path: ../src/pipelines/bronze/bronze_streaming_tables.sql

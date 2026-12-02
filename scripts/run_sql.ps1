@@ -1,0 +1,30 @@
+# Run a SQL statement on the project's SQL warehouse and print the result as a table.
+# Usage: .\scripts\run_sql.ps1 "SELECT ..."      (or -File path\to\query.sql)
+param(
+    [Parameter(Position = 0)] [string] $Sql,
+    [string] $File,
+    [string] $Profile = 'azure-retail',
+    [string] $WarehouseId = '<warehouse-id>'
+)
+$db = 'databricks'
+if ($File) { $Sql = Get-Content $File -Raw }
+
+$tmp = New-TemporaryFile
+$json = @{ warehouse_id = $WarehouseId; statement = $Sql; wait_timeout = '50s' } | ConvertTo-Json
+[IO.File]::WriteAllText($tmp, $json, (New-Object Text.UTF8Encoding $false))   # UTF-8 without BOM
+$r = & $db api post /api/2.0/sql/statements --json "@$tmp" -p $Profile | ConvertFrom-Json
+Remove-Item $tmp
+
+# Poll if the warehouse is still starting
+while ($r.status.state -in 'PENDING', 'RUNNING') {
+    Start-Sleep -Seconds 5
+    $r = & $db api get "/api/2.0/sql/statements/$($r.statement_id)" -p $Profile | ConvertFrom-Json
+}
+if ($r.status.state -ne 'SUCCEEDED') { Write-Error "$($r.status.state): $($r.status.error.message)"; exit 1 }
+
+$cols = $r.manifest.schema.columns.name
+$r.result.data_array | ForEach-Object {
+    $row = $_; $o = [ordered]@{}
+    for ($i = 0; $i -lt $cols.Count; $i++) { $o[$cols[$i]] = $row[$i] }
+    [pscustomobject]$o
+} | Format-Table -AutoSize | Out-String -Width 250
