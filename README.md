@@ -8,6 +8,7 @@ Data: dunnhumby **The Complete Journey** (loyalty-card retail data), sampled to 
 plus generated stores, inventory and member changes.
 
 See [docs/BUILD_LOG.md](docs/BUILD_LOG.md) for what was built in each phase, problems hit, and results.
+The source entities and the gold star schema are diagrammed in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
 ## Project layout
 
