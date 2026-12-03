@@ -2,7 +2,8 @@
 #   copy_into      -> stores, products, campaign_descriptions      (COPY INTO, batch, idempotent)
 #   autoloader     -> transactions                                 (Auto Loader, availableNow)
 #   bronze_pipeline-> members_changes, inventory, promotions, ...  (Lakeflow streaming tables)
-# All on serverless compute.
+# The three tasks have no depends_on, so they run in parallel: they read different landing folders and
+# write different tables. All on serverless compute.
 
 resources:
   jobs:

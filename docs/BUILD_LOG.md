@@ -131,7 +131,8 @@ Details:
 - **Lakeflow pipeline `bronze_streaming`** (`src/pipelines/bronze/bronze_streaming_tables.sql`, serverless) —
   six `CREATE OR REFRESH STREAMING TABLE … FROM STREAM read_files(...)` definitions.
   `coupon_redemptions` has an explicit schema because its folder is empty until Feb 17.
-- **Job `bronze_ingestion`**: COPY INTO → Auto Loader → pipeline. First run: ~1 minute.
+- **Job `bronze_ingestion`**: COPY INTO, Auto Loader and the pipeline as three **independent tasks that run in
+  parallel** (each reads different folders and writes different tables). First run: ~1 minute.
 
 ### Result (Jan 1–7 released)
 
