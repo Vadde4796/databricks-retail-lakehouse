@@ -1,0 +1,20 @@
+# Silver Lakeflow pipeline: reads bronze tables, writes cleaned tables to the silver schema.
+#   silver_transactions.py -> transactions (validated, de-duplicated) + transactions_quarantine
+#   silver_tables.sql      -> members (SCD2), inventory, promotions, coupon_redemptions (streaming),
+#                             stores, products, campaign_descriptions, campaigns, coupons (materialized views)
+resources:
+  pipelines:
+    silver_pipeline:
+      name: silver_pipeline
+      catalog: ${var.catalog}
+      schema: silver
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      configuration:
+        source_catalog: ${var.catalog}
+      libraries:
+        - file:
+            path: ../src/pipelines/silver/silver_transactions.py
+        - file:
+            path: ../src/pipelines/silver/silver_tables.sql

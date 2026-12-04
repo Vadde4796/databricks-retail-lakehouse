@@ -160,3 +160,69 @@ Catalog → `retail_dev` → `bronze` (open `transactions` → Sample data) · J
 ### Next
 Phase 3 — Silver: types and deduplication, data-quality expectations with a quarantine table, and
 AUTO CDC to build member history as SCD Type 2.
+
+---
+
+## Phase 3 — Silver layer (2026-12-04)
+
+### Goal
+Turn bronze into clean, typed, trustworthy tables: duplicates removed, bad rows kept out of silver (and kept in
+quarantine so nothing is silently lost), and full member history.
+
+### What was done
+One Lakeflow pipeline, **`silver_pipeline`** (serverless, triggered), with two source files.
+
+| File | Tables | Technique |
+|---|---|---|
+| `src/pipelines/silver/silver_transactions.py` (Python) | `transactions`, `transactions_quarantine` | Streaming de-duplication on (basket_id, product_id) with a 3-day watermark (`dropDuplicatesWithinWatermark`); expectations at three levels |
+| `src/pipelines/silver/silver_tables.sql` (SQL) | `members` | **AUTO CDC … STORED AS SCD TYPE 2**, keyed by household_id, sequenced by change_ts |
+| same | `inventory`, `promotions`, `coupon_redemptions` | Streaming tables (only new bronze rows each run), with expectations |
+| same | `stores`, `products`, `campaign_descriptions`, `campaigns`, `coupons` | Materialized views: latest version per key (`QUALIFY row_number()`), or `DISTINCT` |
+
+Data-quality rules on transactions:
+
+| Level | Rule | Effect |
+|---|---|---|
+| FAIL | `basket_id IS NOT NULL`, `transaction_timestamp IS NOT NULL` | Stops the update: the feed is broken |
+| DROP | `household_id IS NOT NULL`, `quantity >= 0`, `sales_value >= 0` | Row kept out of silver; the quarantine table has it with `failed_rules` |
+| WARN | `quantity > 0` | Counted only. 79 zero-quantity lines exist in the real source data, so they are kept |
+
+Other cleaning: `stores.store_id` and `campaign_descriptions.campaign_id` cast from INT to STRING (the type used
+everywhere else); `inventory.snapshot_date` cast from text to DATE. Silver keeps `_source_file` / `_ingested_at` from
+bronze and adds `_processed_at`. Transactions take every bronze column except `_rescued_data`, so the
+`payment_method` column arriving on Feb 15 will flow into silver without a code change.
+
+`ops.v_load_audit` now covers silver's incremental tables as well (column `layer`). Checks are in
+`src/sql/checks/silver_checks.sql`.
+
+### Problems and fixes
+| Problem | Cause | Fix |
+|---|---|---|
+| A "quantity > 0" rule would have dropped real data | The source has 79 genuine zero-quantity lines | Quarantine only negative quantities; zero is a warning |
+| The negative-quantity row never reached the silver rule | The replay makes that bad row from a duplicate line, so de-duplication removed it first | Quarantine reads bronze *before* de-duplication, so it is still caught there |
+| `coupons` has 490 fewer rows than bronze | The source repeats some (coupon, product, campaign) rows exactly | `DISTINCT` in the silver view; this is expected |
+
+The first run succeeded without errors (about 40 seconds).
+
+### Result (Jan 1–7)
+
+| Table | Rows | Note |
+|---|---|---|
+| transactions | 1,270 | 1,282 bronze − 10 duplicates − 2 without a member id; 3 zero-quantity warnings |
+| transactions_quarantine | 3 | 2 × `household_present`, 1 × `quantity_not_negative` |
+| members | 67 | 60 members, 60 current versions + 7 closed (moves and tier changes in week 1) |
+| inventory | 1,271 | |
+| promotions | 1,092 | |
+| coupon_redemptions | 0 | first redemption Feb 17 |
+| stores / products / campaign_descriptions | 95 / 6,856 / 24 | |
+| campaigns / coupons | 278 / 10,389 | |
+
+No duplicate (basket, product) keys are left in silver.transactions.
+
+### Where to see it
+Jobs & Pipelines → `[dev …] silver_pipeline` (graph, and the **Data quality** tab with pass/fail per rule) ·
+Catalog → `retail_dev` → `silver` · `SELECT * FROM retail_dev.ops.v_load_audit`
+
+### Next
+Phase 4 — Gold: star schema (dimensions + `fact_sales`, with a point-in-time join to the member's version) and
+business tables as materialized views.
