@@ -281,3 +281,33 @@ Jobs & Pipelines → `[dev …] gold_pipeline` (graph from silver to business ta
 
 ### Next
 One end-to-end job `retail_e2e`: replay → bronze → silver → gold.
+
+---
+
+## End-to-end job `retail_e2e` (2026-12-04, early Phase 5)
+
+### Goal
+One click (or later, one trigger) moves the next N days of data from landing to gold.
+
+### What was done
+`resources/retail_e2e.job.yml` — six tasks wired with `depends_on`:
+
+```
+replay_next_days ──┬─> copy_into_reference ─────┐
+                   ├─> autoloader_transactions ─┼─> silver_pipeline ─> gold_pipeline
+                   └─> bronze_pipeline ─────────┘
+```
+
+- **Job parameter `days`** (default 7), passed to the replay notebook as `{{job.parameters.days}}`.
+- The three bronze tasks run in parallel; silver waits for all three (fan-out / fan-in).
+- `autoloader_transactions` keeps `max_retries: 2` for the schema-evolution restart.
+- Pipeline tasks reference the pipelines by bundle variable (`${resources.pipelines.<name>.id}`), so the job
+  always points at the deployed pipelines.
+- `max_concurrent_runs: 1` so two runs can't release and load the same days at once.
+- Not scheduled. Deployed only, not run yet.
+
+### Where to see it
+Jobs & Pipelines → `[dev …] retail_e2e` → Tasks (the graph above)
+
+### Next
+Two incremental runs with `days = 7` (Jan 8–14, then Jan 15–21).

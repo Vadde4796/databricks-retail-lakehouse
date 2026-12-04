@@ -1,0 +1,70 @@
+# End-to-end job: one click moves the next N days of data from landing all the way to gold.
+#
+#   replay_next_days ──┬─> copy_into_reference ─────┐
+#                      ├─> autoloader_transactions ─┼─> silver_pipeline ─> gold_pipeline
+#                      └─> bronze_pipeline ─────────┘
+#
+# - The job parameter `days` (default 7) sets how many days the replay releases.
+# - The three bronze tasks are independent, so they run in parallel; silver waits for all three.
+# - Each layer only processes what is new: Auto Loader / streaming tables read new files and rows,
+#   COPY INTO skips loaded files, and the gold materialized views refresh from silver.
+# - The individual jobs (phase1_landing_data, bronze_ingestion) stay for running one layer on its own.
+# Runs on serverless compute; nothing is scheduled (a trigger comes in Phase 5).
+
+resources:
+  jobs:
+    retail_e2e:
+      name: retail_e2e
+      max_concurrent_runs: 1
+      parameters:
+        - name: days
+          default: "7"
+      tasks:
+        - task_key: replay_next_days
+          notebook_task:
+            notebook_path: ../src/notebooks/02_replay_next_days.py
+            base_parameters:
+              landing: ${var.landing_volume_path}
+              days: "{{job.parameters.days}}"
+
+        - task_key: copy_into_reference
+          depends_on:
+            - task_key: replay_next_days
+          notebook_task:
+            notebook_path: ../src/notebooks/03_bronze_copy_into.py
+            base_parameters:
+              catalog: ${var.catalog}
+              landing: ${var.landing_volume_path}
+
+        - task_key: autoloader_transactions
+          depends_on:
+            - task_key: replay_next_days
+          # Schema evolution (addNewColumns) stops the stream once when a new column appears;
+          # the retry picks up the new schema and continues.
+          max_retries: 2
+          min_retry_interval_millis: 10000
+          notebook_task:
+            notebook_path: ../src/notebooks/04_bronze_autoloader_transactions.py
+            base_parameters:
+              catalog: ${var.catalog}
+              landing: ${var.landing_volume_path}
+
+        - task_key: bronze_pipeline
+          depends_on:
+            - task_key: replay_next_days
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.bronze_streaming.id}
+
+        - task_key: silver_pipeline
+          depends_on:
+            - task_key: copy_into_reference
+            - task_key: autoloader_transactions
+            - task_key: bronze_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.silver_pipeline.id}
+
+        - task_key: gold_pipeline
+          depends_on:
+            - task_key: silver_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.gold_pipeline.id}
