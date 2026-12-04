@@ -1,0 +1,19 @@
+# Gold Lakeflow pipeline: star schema and business tables (materialized views) from silver.
+#   dimensions: dim_date, dim_member (SCD2), dim_product, dim_store, dim_campaign
+#   fact:       fact_sales (point-in-time join to the member version)
+#   business:   daily_sales_by_store, daily_sales_by_department, top_products,
+#               member_spend_by_income, member_lifetime_value, coupon_effectiveness
+resources:
+  pipelines:
+    gold_pipeline:
+      name: gold_pipeline
+      catalog: ${var.catalog}
+      schema: gold
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      configuration:
+        source_catalog: ${var.catalog}
+      libraries:
+        - file:
+            path: ../src/pipelines/gold/gold_star_schema.sql

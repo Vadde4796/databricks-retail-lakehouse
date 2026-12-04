@@ -226,3 +226,58 @@ Catalog → `retail_dev` → `silver` · `SELECT * FROM retail_dev.ops.v_load_au
 ### Next
 Phase 4 — Gold: star schema (dimensions + `fact_sales`, with a point-in-time join to the member's version) and
 business tables as materialized views.
+
+---
+
+## Phase 4 — Gold layer (2026-12-04)
+
+### Goal
+Analytics-ready tables: a star schema that answers "who bought what, where and when" correctly over time, and
+business tables a dashboard can read directly.
+
+### What was done
+One Lakeflow pipeline, **`gold_pipeline`** (serverless, triggered), one SQL file
+(`src/pipelines/gold/gold_star_schema.sql`), all **materialized views** (12).
+
+| Kind | Tables |
+|---|---|
+| Dimensions | `dim_date` (2017, `date_key` = yyyymmdd), `dim_member` (SCD2 versions), `dim_product`, `dim_store`, `dim_campaign` |
+| Fact | `fact_sales`: one product line in one basket |
+| Business | `daily_sales_by_store`, `daily_sales_by_department`, `top_products`, `member_spend_by_income`, `member_lifetime_value`, `coupon_effectiveness` |
+
+Design points:
+- **Point-in-time join**: each sale joins to the member version valid at `transaction_ts`
+  (`valid_from <= ts < valid_to`), so a member who moves keeps old sales in the old region.
+- **Hash surrogate keys** (`xxhash64` of the natural key; for members, key + `valid_from`): stable across
+  recomputes, which identity columns can't be in a materialized view.
+- **`item_units`**: fuel and miscellaneous lines carry huge "quantities" (175 fuel lines ≈ 2M units in the sample),
+  so `dim_product.is_non_merchandise` flags them and `item_units` is NULL for them; raw `quantity` is kept.
+- **Explicit column lists**, so a new silver column (`payment_method`) reaches gold only by a deliberate change.
+- Expectations on `fact_sales` (warn) count sales whose member, product or store isn't found.
+
+### Problems and fixes
+| Problem | Cause | Fix |
+|---|---|---|
+| `product_found` expectation failed for 1 sale | The source has sales lines (43 in Q1, all zero quantity and value) for 2 products missing from its product list | Added an **"Unknown" product row (key −1)**; unmatched sales point to it, so inner joins in reports don't lose them; the expectation still counts them |
+| Fuel tops `top_products` | Fuel is genuinely high-value per line | Kept (ranking is by sales value, which is correct); units are protected by `item_units` |
+
+### Result (Jan 1–7)
+
+| Check | Result |
+|---|---|
+| fact_sales rows / silver transactions | 1,270 / 1,270 |
+| Total sales, fact vs silver vs `daily_sales_by_store` | $3,853.06 everywhere |
+| Sales on the unknown product | 1 |
+| Sales joined to an **older** member version (point-in-time join at work) | 123 |
+| Dimensions: date / member / product / store / campaign | 365 / 67 / 6,857 (incl. Unknown) / 95 / 24 |
+| Business tables: by store / by department / top products / by income / lifetime value / coupons | 103 / 74 / 57 (ties) / 11 / 60 / 24 |
+
+Checks: `src/sql/checks/gold_checks.sql`. Gold is not in `ops.v_load_audit`: materialized views are recomputed
+on each update rather than loaded in batches; their refresh history is in the pipeline's event log.
+
+### Where to see it
+Jobs & Pipelines → `[dev …] gold_pipeline` (graph from silver to business tables) · Catalog → `retail_dev` →
+`gold` → `fact_sales` → **Lineage** tab (traces back through silver and bronze to the landing files)
+
+### Next
+One end-to-end job `retail_e2e`: replay → bronze → silver → gold.

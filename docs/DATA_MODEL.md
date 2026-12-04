@@ -99,10 +99,14 @@ erDiagram
 |---|---|---|
 | Landing (volume) | Files exactly as delivered, by day | Built (Phase 1) |
 | Bronze | Same data as tables + `_source_file`, `_ingested_at` | Built (Phase 2) |
-| Silver | Typed, deduplicated, validated; members as SCD Type 2; bad rows quarantined in `ops` | Phase 3 |
-| Gold | Star schema + business tables | Phase 4 |
+| Silver | Typed, deduplicated, validated; members as SCD Type 2; bad rows in `silver.transactions_quarantine` | Built (Phase 3) |
+| Gold | Star schema + business tables (materialized views) | Built (Phase 4) |
 
-## 3. Gold star schema (planned)
+## 3. Gold star schema
+
+As built: surrogate keys are `xxhash64` hashes of the natural key; `dim_product` has an "Unknown" row
+(`product_sk = -1`); `fact_sales` also carries `item_units` (NULL for fuel/miscellaneous), `coupon_match_disc` and
+`total_discount`. `payment_method` is added in run-plan step 7.
 
 ```mermaid
 erDiagram
@@ -170,8 +174,8 @@ erDiagram
   }
 ```
 
-Business tables on top (materialized views): `daily_sales_by_store`, `top_products`, `coupon_effectiveness`,
-`member_lifetime_value`.
+Business tables on top (materialized views): `daily_sales_by_store`, `daily_sales_by_department`, `top_products`,
+`member_spend_by_income`, `member_lifetime_value`, `coupon_effectiveness`.
 
 ## 4. Design decisions
 
