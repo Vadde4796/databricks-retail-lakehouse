@@ -46,8 +46,13 @@ def transactions():
         bronze_transactions()
         # The same (basket, product) line can arrive twice. Remember keys for 3 days of event time
         # and drop repeats; older state is cleaned up automatically.
+        # _passes_rules is part of the key so a good row is only ever compared with good copies:
+        # a bad copy (e.g. negative quantity) can't win the dedup and push out its good original.
+        # Bad rows are still dropped by expect_all_or_drop above, so its counts stay meaningful.
+        .withColumn("_passes_rules", F.expr(ALL_RULES_PASS))
         .withWatermark("transaction_timestamp", "3 days")
-        .dropDuplicatesWithinWatermark(["basket_id", "product_id"])
+        .dropDuplicatesWithinWatermark(["basket_id", "product_id", "_passes_rules"])
+        .drop("_passes_rules")
         .withColumn("_processed_at", F.current_timestamp())
     )
 
