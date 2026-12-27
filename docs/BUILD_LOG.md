@@ -304,10 +304,93 @@ replay_next_days ──┬─> copy_into_reference ─────┐
 - Pipeline tasks reference the pipelines by bundle variable (`${resources.pipelines.<name>.id}`), so the job
   always points at the deployed pipelines.
 - `max_concurrent_runs: 1` so two runs can't release and load the same days at once.
-- Not scheduled. Deployed only, not run yet.
+- Not scheduled. First run on 2026-12-19 (see the case study below).
 
 ### Where to see it
 Jobs & Pipelines → `[dev …] retail_e2e` → Tasks (the graph above)
 
 ### Next
 Two incremental runs with `days = 7` (Jan 8–14, then Jan 15–21).
+
+---
+
+## Case study — weekly loads, a new source column, and a data correction (2026-12-19 to 2026-12-27)
+
+### Goal
+Show that the lakehouse behaves like a production system: new data flows through every layer without reprocessing old
+files, a change in the source doesn't break it, and bad data can be corrected without disturbing anything else.
+
+### The three runs
+All three used the same job, `retail_e2e`; only the `days` parameter changed.
+
+| | Start (week 1) | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| Date run | — | 2026-12-19 | 2026-12-27 | 2026-12-27 |
+| Days released | Jan 1–7 | Jan 8–14 | Jan 15–21 | Jan 22 – Feb 18 |
+| Duration | — | ~4.5 min | 4 min 20 s | 4 min 44 s |
+| Bronze transactions | 1,282 | 2,327 | 3,486 | 8,483 |
+| Duplicates removed in the run | 10 | 6 | 7 | 29 |
+| Quarantined (total) | 3 | 7 | 10 | 24 |
+| Silver transactions | 1,270 | 2,305 | 3,454 | 8,408 |
+| Member versions (60 members) | 67 | 75 | 84 | 120 |
+| Gold total sales | $3,853.06 | $7,495.71 | $11,133.05 | $27,687.04 |
+
+- **Incremental:** Auto Loader and the streaming tables read only new files and rows; COPY INTO skipped the reference
+  files it already had. Four times as many days (run 3) took only about 24 seconds longer than run 2.
+- **Reconciled:** in every run, new bronze rows = new silver rows + quarantined rows + duplicates removed. The sales
+  totals also match a separate calculation from the source sample to the cent.
+
+### Schema evolution: `payment_method`
+From Feb 15 the source sends a field that didn't exist before.
+
+1. Auto Loader met the field and stopped after 29 s with
+   `UNKNOWN_FIELD_EXCEPTION.NEW_FIELDS_IN_RECORD_WITH_FILE_PATH`, after saving the new column to its schema location.
+2. The job retried the task automatically. It succeeded in 18 s with the new column.
+3. Only that task ran again. The other bronze tasks ran once, and silver and gold waited for the retry.
+4. Silver picked the column up without a code change, because it selects every column except the bronze-only one.
+5. Gold did **not** change, because it lists its columns. The column was then added to `fact_sales` on purpose:
+   `coalesce(t.payment_method, 'Not recorded')`, with a warn rule (`payment_method_present`) for any sale from Feb 15 on
+   that lacks a method. The rule had 0 failures.
+
+So the raw layers accept change automatically, and the business layer changes only by decision.
+
+### Problems and fixes
+| Problem | Cause | Fix |
+|---|---|---|
+| A bad copy of a line could replace its good original in silver (a risk; it had not changed any result) | De-duplication compared good and bad copies together, before the bad ones were dropped | Added "passes the rules" to the de-duplication key, so good rows are compared only with good rows. Changing the key changes the stream's saved state, so `silver.transactions` needed a full refresh |
+| 51 of 68 baskets (Feb 15–18) showed several payment methods | The data generator picked a method per line, not per basket | Derived the method from the basket id, then corrected the four loaded days (below) |
+
+### Correcting data that was already loaded
+Every row count and total was right, so no check had caught the mixed baskets. They were found by asking whether the
+data made business sense.
+
+| Step | What | Why this way |
+|---|---|---|
+| Source | Generator derives the method from the basket id | Future days are correct without further work |
+| Landing | Moved the 4 old files to `raw_files/_archive/`, landed corrected files under a **new name** | Auto Loader skips a file path it has already loaded |
+| Bronze | Deleted exactly the 745 affected rows (count checked first), then ran only the Auto Loader task | The other days, and their load history, stay untouched |
+| Silver | Full refresh of `transactions` and `transactions_quarantine` only | A streaming table expects its source to only grow; a delete in bronze breaks the stream |
+| Gold | Normal run | Materialized views follow silver |
+
+Before anything was replaced, the corrected files were compared with the originals: only `payment_method` differed.
+
+| Check | Before | After |
+|---|---|---|
+| Baskets with more than one method | 51 | **0** |
+| Bronze / silver / quarantined rows | 8,483 / 8,408 / 24 | unchanged |
+| Total sales | $27,687.04 | unchanged |
+
+`src/sql/checks/gold_checks.sql` now includes the mixed-basket check.
+
+**Trade-off:** after the full refresh, all silver transaction rows carry one `_processed_at`, so `ops.v_load_audit` shows
+them as a single silver load. The bronze history is still per run, apart from the corrected days.
+
+**Limit of the model:** real split payments (part card, part cash) would need a separate payments table with one row per
+basket and method. The source has no payment data, so one method per basket is used.
+
+### Where to see it
+Jobs & Pipelines → `[dev …] retail_e2e` → Runs (run 3 shows the failed and the successful Auto Loader attempt) ·
+`retail_dev.gold.fact_sales` · row counts per layer: `scripts/layer_counts.sql`
+
+### Next
+Phase 5 — Orchestration: file-arrival trigger and failure notifications, using the remaining data (Feb 19 – Mar 31).
