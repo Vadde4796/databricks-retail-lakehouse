@@ -447,3 +447,25 @@ Jobs & Pipelines → `[dev …] daily_source_feed` and `[dev …] retail_on_arri
 
 ### Next
 Phase 6 — Governance: grants, column masks for member contact details, row filters by region, tags.
+
+---
+
+## Phase 6 — Governance
+
+### Step 1: one codebase for every environment
+
+**Goal:** the same code must be able to run in dev and prod, so nothing may name one environment.
+
+| Was hard-coded | Now |
+|---|---|
+| Catalog name in the bundle | `catalog` variable, set by each target; the landing path is built from it |
+| Workspace address | Comes from the CLI profile |
+| SQL warehouse id | Looked up by name |
+| Catalog and path defaults in the notebooks | Empty; the job passes them, and a notebook stops with a clear message if they are missing |
+| Catalog in every check query and in the audit view | Left out; `scripts/run_sql.ps1 -Catalog` sets it |
+
+**Check:** the resolved job and pipeline settings were compared before and after: all 167 values are identical, and the
+deploy reported 0 resources changed. The edited notebooks and queries have not been run yet.
+
+### Next
+Access levels, then column masks and row filters on gold.

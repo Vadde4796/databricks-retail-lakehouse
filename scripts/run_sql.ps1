@@ -4,13 +4,18 @@ param(
     [Parameter(Position = 0)] [string] $Sql,
     [string] $File,
     [string] $Profile = 'azure-retail',
-    [string] $WarehouseId = '<warehouse-id>'
+    [string] $Catalog = 'retail_dev',        # names without a catalog resolve here
+    [string] $Warehouse = 'sql_wh'
 )
 $db = 'databricks'
-if ($File) { $Sql = Get-Content $File -Raw }
+if ($File) { $Sql = Get-Content $File -Raw -Encoding utf8 }
+
+$list = & $db warehouses list -p $Profile -o json | Out-String | ConvertFrom-Json
+$WarehouseId = @($list | ForEach-Object { $_ } | Where-Object { $_.name -eq $Warehouse })[0].id
+if (-not $WarehouseId) { Write-Error "SQL warehouse '$Warehouse' not found"; exit 1 }
 
 $tmp = New-TemporaryFile
-$json = @{ warehouse_id = $WarehouseId; statement = $Sql; wait_timeout = '50s' } | ConvertTo-Json
+$json = @{ warehouse_id = $WarehouseId; catalog = $Catalog; statement = $Sql; wait_timeout = '50s' } | ConvertTo-Json
 [IO.File]::WriteAllText($tmp, $json, (New-Object Text.UTF8Encoding $false))   # UTF-8 without BOM
 $r = & $db api post /api/2.0/sql/statements --json "@$tmp" -p $Profile | ConvertFrom-Json
 Remove-Item $tmp

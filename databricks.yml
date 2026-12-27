@@ -13,14 +13,14 @@ include:
 
 variables:
   catalog:
-    description: Unity Catalog catalog for this project
-    default: retail_dev
+    description: Unity Catalog catalog for this project (set by each target)
   landing_volume_path:
     description: Root folder of the landing volume
-    default: /Volumes/retail_dev/landing/raw_files
+    default: /Volumes/${var.catalog}/landing/raw_files
   warehouse_id:
-    description: Serverless SQL warehouse used for SQL tasks (sql_wh, 2X-Small, auto-stops after 10 min)
-    default: <warehouse-id>
+    description: Serverless SQL warehouse used for SQL tasks, looked up by name (2X-Small, auto-stops after 10 min)
+    lookup:
+      warehouse: sql_wh
   alert_email:
     # No default, so no address is stored in the repo. Set it in .databricks/bundle/dev/variable-overrides.json
     # (ignored by Git) as {"alert_email": "you@example.com"}, or pass --var="alert_email=..." when deploying.
@@ -31,4 +31,6 @@ targets:
     mode: development
     default: true
     workspace:
-      host: https://<workspace>.azuredatabricks.net
+      profile: azure-retail      # the workspace address comes from this profile in ~/.databrickscfg
+    variables:
+      catalog: retail_dev

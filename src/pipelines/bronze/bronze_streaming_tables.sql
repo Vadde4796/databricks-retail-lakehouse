@@ -1,7 +1,7 @@
 -- Bronze: Lakeflow streaming tables with read_files
 --
 -- Each streaming table incrementally loads new files from one landing folder (Auto Loader under the hood).
--- Pipeline settings (resources/bronze.pipeline.yml) put these tables in retail_dev.bronze and pass
+-- Pipeline settings (resources/bronze.pipeline.yml) put these tables in <catalog>.bronze and pass
 -- ${landing_path}. Rows are kept exactly as received, plus _source_file and _ingested_at.
 
 -- Member change feed (INSERT snapshot + daily UPDATEs) -> becomes SCD Type 2 in silver

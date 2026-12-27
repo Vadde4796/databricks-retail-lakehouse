@@ -16,10 +16,11 @@
 
 # COMMAND ----------
 
-dbutils.widgets.text("catalog", "retail_dev")
-dbutils.widgets.text("landing", "/Volumes/retail_dev/landing/raw_files")
+dbutils.widgets.text("catalog", "")   # passed by the job
+dbutils.widgets.text("landing", "")   # passed by the job, e.g. /Volumes/<catalog>/landing/raw_files
 CATALOG = dbutils.widgets.get("catalog")
 LANDING = dbutils.widgets.get("landing")
+assert CATALOG and LANDING, "Set the catalog and landing parameters"
 
 SOURCES = [
     # table,                 folder,                   format,    format options

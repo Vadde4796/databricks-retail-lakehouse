@@ -17,8 +17,9 @@
 
 # COMMAND ----------
 
-dbutils.widgets.text("landing", "/Volumes/retail_dev/landing/raw_files")
+dbutils.widgets.text("landing", "")   # passed by the job, e.g. /Volumes/<catalog>/landing/raw_files
 LANDING = dbutils.widgets.get("landing")
+assert LANDING, "Set the landing parameter"
 SEED = f"{LANDING}/_seed"
 
 import hashlib

@@ -21,9 +21,10 @@
 
 # COMMAND ----------
 
-dbutils.widgets.text("landing", "/Volumes/retail_dev/landing/raw_files")
+dbutils.widgets.text("landing", "")   # passed by the job, e.g. /Volumes/<catalog>/landing/raw_files
 dbutils.widgets.text("days", "7")
 LANDING = dbutils.widgets.get("landing")
+assert LANDING, "Set the landing parameter"
 DAYS = int(dbutils.widgets.get("days"))
 SEED = f"{LANDING}/_seed"
 
