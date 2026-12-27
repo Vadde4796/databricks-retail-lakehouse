@@ -13,6 +13,11 @@
 -- because SCD Type 2 gives one household several rows (one per version).
 -- Columns are listed explicitly: a new silver column reaches gold only on purpose. payment_method, which
 -- the source started sending on 2017-02-15, was added to fact_sales this way.
+--
+-- Access rules (functions in setup/01_access_functions.sql, grants in setup/02_grants.sql):
+--   dim_member.email, phone  column masks: real values only for retail_pii_readers
+--   daily_sales_by_store     row filter: regional managers see only their region
+-- Only columns and tables that nothing else here reads are protected, so gold is never built from hidden data.
 
 
 -- ── Dimensions ─────────────────────────────────────────────────────────────────────────────────
@@ -33,9 +38,31 @@ AS SELECT
 FROM (SELECT explode(sequence(DATE'2017-01-01', DATE'2017-12-31', INTERVAL 1 DAY)) AS d);
 
 CREATE OR REFRESH MATERIALIZED VIEW dim_member (
+  member_sk         BIGINT,
+  household_id      STRING,
+  age_band          STRING,
+  income_band       STRING,
+  home_ownership    STRING,
+  marital_status    STRING,
+  household_size    STRING,
+  household_comp    STRING,
+  kids_count        STRING,
+  home_store_id     STRING,
+  region            STRING,
+  city              STRING,
+  state             STRING,
+  zip_code          STRING,
+  email             STRING MASK ${source_catalog}.ops.mask_email,
+  phone             STRING MASK ${source_catalog}.ops.mask_phone,
+  membership_tier   STRING,
+  membership_status STRING,
+  member_since      DATE,
+  valid_from        TIMESTAMP,
+  valid_to          TIMESTAMP,
+  is_current        BOOLEAN,
   CONSTRAINT valid_from_present EXPECT (valid_from IS NOT NULL) ON VIOLATION FAIL UPDATE
 )
-COMMENT 'Member versions (SCD Type 2): a sale joins to the version valid at its timestamp. Contains PII (email, phone).'
+COMMENT 'Member versions (SCD Type 2): a sale joins to the version valid at its timestamp. Email and phone are masked.'
 TBLPROPERTIES ('quality' = 'gold')
 AS SELECT
   xxhash64(household_id, __START_AT) AS member_sk,
@@ -148,8 +175,9 @@ LEFT JOIN dim_member  m ON m.household_id = t.household_id
 -- ── Business tables ────────────────────────────────────────────────────────────────────────────
 
 CREATE OR REFRESH MATERIALIZED VIEW daily_sales_by_store
-COMMENT 'Sales per store per day'
+COMMENT 'Sales per store per day. Regional managers see only their own region.'
 TBLPROPERTIES ('quality' = 'gold')
+WITH ROW FILTER ${source_catalog}.ops.can_see_region ON (region)
 AS SELECT
   d.calendar_date,
   s.store_id,
