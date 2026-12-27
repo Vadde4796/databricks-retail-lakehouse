@@ -416,12 +416,29 @@ three bronze loaders in parallel, then silver, then gold.
 **Why it is a separate job:** `retail_e2e` begins by releasing files into the landing volume. An arrival trigger on it
 would start itself again and again. This job only loads what has already landed.
 
+**The producer has its own job too.** `resources/daily_source_feed.job.yml` stands in for the store systems: a schedule
+(daily, 06:00 Chicago time, also **PAUSED**) that delivers one day of files.
+
+```
+daily_source_feed ──> landing files ──> retail_on_arrival ──> bronze ─> silver ─> gold
+  (schedule)                              (file arrival)
+```
+
+| Job | Starts by | Why |
+|---|---|---|
+| `daily_source_feed` (producer) | Schedule, paused | A source system exports at a fixed time |
+| `retail_on_arrival` (consumer) | File arrival, paused | Never runs with nothing to load, and copes with late deliveries |
+| `retail_e2e` | By hand | One-click demo of the whole flow |
+
+A schedule on the consumer would also work for a feed that always arrives on time; the cost is an empty run when nothing
+came, and a day's delay when files are late.
+
 ### Result
-Deployed; Databricks reports the trigger as `PAUSED`. The trigger and this job have **not been run**; the notebooks and
-pipelines it uses are the same ones `retail_e2e` runs.
+Both jobs are deployed; Databricks reports the schedule and the trigger as `PAUSED`. Neither job has **been run**; the
+notebooks and pipelines they use are the same ones `retail_e2e` runs.
 
 ### Where to see it
-Jobs & Pipelines → `[dev …] retail_on_arrival` → Job details → Schedules & Triggers
+Jobs & Pipelines → `[dev …] daily_source_feed` and `[dev …] retail_on_arrival` → Job details → Schedules & Triggers
 
 ### Next
 Failure notifications, then Phase 6 — Governance.
