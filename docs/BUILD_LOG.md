@@ -469,5 +469,34 @@ deploy reported 0 resources changed. The edited queries were then run and gave t
 same results as before (8,408 sales rows, $27,687.04), and the audit view was recreated; it also works when queried from
 another catalog. The edited notebooks have not been run yet; the next load will test them.
 
+### Step 2: groups, column masks and row filter
+
+**Status (2026-12-27): code written, not deployed or applied.** The groups below have to exist first.
+
+| Group | Reads | Email and phone | Stores |
+|---|---|---|---|
+| `retail_engineers` | Whole catalog, raw data included | Masked in gold | All |
+| `retail_analysts` | Gold only | Masked | All |
+| `retail_pii_readers` | Nothing by itself; added on top of another group | Visible | – |
+| `retail_managers_east`, `_west`, `_central`, `_south` | `daily_sales_by_store` and `dim_date` only | No access to member tables | Own region |
+
+- `setup/01_access_functions.sql`: mask and filter functions. A pipeline can call functions but not create them.
+- `setup/02_grants.sql`: which group reads what.
+- `src/pipelines/gold/gold_star_schema.sql`: attaches the masks to `dim_member` and the filter to `daily_sales_by_store`.
+
+**Why the filter is not on `dim_store`:** the pipeline reads `dim_store` to build `fact_sales`. A filter there could make
+sales lose their store without any error. Only columns and tables that nothing else reads are protected.
+
+**Problem: the account console refused the everyday login.** It is a personal Microsoft account, which Entra ID holds as
+an external user (`#EXT#` in its user principal name). Fix: a separate directory user used only for account tasks and protected by multi-factor sign-in.
+
+
+#### After that
+1. Run `setup/01_access_functions.sql`.
+2. Deploy the bundle and run the gold pipeline.
+3. Run `setup/02_grants.sql`.
+4. Test: total sales still $27,687.04. As the test user: masked contacts as analyst, real ones once also in
+   `retail_pii_readers`, one region only as East manager (in no other group), and bronze and silver refused.
+
 ### Next
-Access levels, then column masks and row filters on gold.
+Finish step 2, then tags, descriptions, lineage and audit queries.
