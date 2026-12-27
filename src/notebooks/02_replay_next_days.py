@@ -43,6 +43,12 @@ def h(*parts) -> int:
     return int(hashlib.md5("|".join(map(str, parts)).encode()).hexdigest(), 16)
 
 
+def payment_method(basket_id) -> str:
+    """One method per basket, so every line of a checkout agrees: 60% card, 20% cash, 15% mobile, 5% EBT."""
+    n = h(basket_id, "payment") % 100
+    return "CARD" if n < 60 else "CASH" if n < 80 else "MOBILE" if n < 95 else "EBT"
+
+
 def out(folder: str, filename: str) -> str:
     path = f"{LANDING}/{folder}"
     os.makedirs(path, exist_ok=True)
@@ -104,7 +110,7 @@ for day in to_release:
         if rng.random() < 0.25:
             t.loc[t.index[-1], "quantity"] = -abs(t.loc[t.index[-1], "quantity"])  # bad quantity
         if day >= SCHEMA_CHANGE_DAY:                                  # schema evolution
-            t["payment_method"] = rng.choice(["CARD", "CASH", "MOBILE", "EBT"], size=len(t), p=[.6, .2, .15, .05])
+            t["payment_method"] = t.basket_id.map(payment_method)
         t["transaction_timestamp"] = t.transaction_timestamp.dt.strftime("%Y-%m-%dT%H:%M:%S")
         t.to_json(out(f"transactions/date={day}", "transactions.json"), orient="records", lines=True)
     n["transactions"] = len(t)

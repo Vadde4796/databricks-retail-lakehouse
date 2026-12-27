@@ -17,6 +17,9 @@ UNION ALL
 -- payment_method arrived on 2017-02-15; earlier sales are 'Not recorded'
 SELECT 'bronze lines with payment_method', CAST(count(payment_method) AS STRING) FROM retail_dev.bronze.transactions
 UNION ALL
+SELECT 'baskets with more than one payment method (expect 0)', CAST(count(*) AS STRING)
+FROM (SELECT basket_id FROM retail_dev.gold.fact_sales GROUP BY basket_id HAVING count(DISTINCT payment_method) > 1)
+UNION ALL
 SELECT concat('payment method ', payment_method),
        concat(count(*), ' lines, $', round(sum(sales_value), 2), ', ', min(date_key), ' to ', max(date_key))
 FROM retail_dev.gold.fact_sales GROUP BY payment_method
