@@ -465,7 +465,9 @@ Phase 6 — Governance: grants, column masks for member contact details, row fil
 | Catalog in every check query and in the audit view | Left out; `scripts/run_sql.ps1 -Catalog` sets it |
 
 **Check:** the resolved job and pipeline settings were compared before and after: all 167 values are identical, and the
-deploy reported 0 resources changed. The edited notebooks and queries have not been run yet.
+deploy reported 0 resources changed. The edited queries were then run and gave the
+same results as before (8,408 sales rows, $27,687.04), and the audit view was recreated; it also works when queried from
+another catalog. The edited notebooks have not been run yet; the next load will test them.
 
 ### Next
 Access levels, then column masks and row filters on gold.
