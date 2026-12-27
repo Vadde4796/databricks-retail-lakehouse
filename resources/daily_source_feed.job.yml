@@ -15,6 +15,9 @@ resources:
       name: daily_source_feed
       description: Simulates the source system delivering one day of files. Schedule is paused in this demo.
       max_concurrent_runs: 1
+      email_notifications:
+        on_failure:                  # only if the whole run fails, not when a task retry fixes it
+          - ${var.alert_email}
       schedule:
         quartz_cron_expression: "0 0 6 * * ?"       # every day at 06:00
         timezone_id: America/Chicago

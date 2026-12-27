@@ -18,6 +18,9 @@ resources:
       name: retail_on_arrival
       description: Loads bronze, silver and gold when new transaction files arrive. Trigger is paused in this demo.
       max_concurrent_runs: 1
+      email_notifications:
+        on_failure:                  # only if the whole run fails, not when a task retry fixes it
+          - ${var.alert_email}
       trigger:
         pause_status: PAUSED
         file_arrival:

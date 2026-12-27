@@ -9,13 +9,16 @@
 # - Each layer only processes what is new: Auto Loader / streaming tables read new files and rows,
 #   COPY INTO skips loaded files, and the gold materialized views refresh from silver.
 # - The individual jobs (phase1_landing_data, bronze_ingestion) stay for running one layer on its own.
-# Runs on serverless compute; nothing is scheduled (a trigger comes in Phase 5).
+# Runs on serverless compute; started by hand. For the automatic version see daily_source_feed + retail_on_arrival.
 
 resources:
   jobs:
     retail_e2e:
       name: retail_e2e
       max_concurrent_runs: 1
+      email_notifications:
+        on_failure:                  # only if the whole run fails, not when a task retry fixes it
+          - ${var.alert_email}
       parameters:
         - name: days
           default: "7"

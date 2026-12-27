@@ -433,12 +433,17 @@ daily_source_feed ──> landing files ──> retail_on_arrival ──> bronze
 A schedule on the consumer would also work for a feed that always arrives on time; the cost is an empty run when nothing
 came, and a day's delay when files are late.
 
+**Failure emails.** `retail_e2e`, `retail_on_arrival` and `daily_source_feed` email an address when a run fails. The setting is per
+run, not per attempt, so the planned schema-evolution stop, which a retry fixes, sends nothing. The address is a bundle
+variable (`alert_email`) with no default, kept in a local file that Git ignores.
+
 ### Result
 Both jobs are deployed; Databricks reports the schedule and the trigger as `PAUSED`. Neither job has **been run**; the
-notebooks and pipelines they use are the same ones `retail_e2e` runs.
+notebooks and pipelines they use are the same ones `retail_e2e` runs. The failure email is configured but has not been
+tested with a real failure.
 
 ### Where to see it
 Jobs & Pipelines → `[dev …] daily_source_feed` and `[dev …] retail_on_arrival` → Job details → Schedules & Triggers
 
 ### Next
-Failure notifications, then Phase 6 — Governance.
+Phase 6 — Governance: grants, column masks for member contact details, row filters by region, tags.

@@ -21,6 +21,10 @@ variables:
   warehouse_id:
     description: Serverless SQL warehouse used for SQL tasks (sql_wh, 2X-Small, auto-stops after 10 min)
     default: <warehouse-id>
+  alert_email:
+    # No default, so no address is stored in the repo. Set it in .databricks/bundle/dev/variable-overrides.json
+    # (ignored by Git) as {"alert_email": "you@example.com"}, or pass --var="alert_email=..." when deploying.
+    description: Address that gets an email when a job run fails
 
 targets:
   dev:
