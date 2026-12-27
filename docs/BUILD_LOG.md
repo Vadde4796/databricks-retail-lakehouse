@@ -393,4 +393,35 @@ Jobs & Pipelines → `[dev …] retail_e2e` → Runs (run 3 shows the failed and
 `retail_dev.gold.fact_sales` · row counts per layer: `scripts/layer_counts.sql`
 
 ### Next
-Phase 5 — Orchestration: file-arrival trigger and failure notifications, using the remaining data (Feb 19 – Mar 31).
+Phase 5 — Orchestration: file-arrival trigger and failure notifications.
+
+---
+
+## Phase 5 — Event-driven load (2026-12-27)
+
+### Goal
+Show how the load would start by itself when new files land, without letting a demo workspace use compute unattended.
+
+### What was done
+`resources/retail_on_arrival.job.yml` — a job with a **file-arrival trigger** on `raw_files/transactions/`, running the
+three bronze loaders in parallel, then silver, then gold.
+
+| Setting | Value | Why |
+|---|---|---|
+| `pause_status` | **PAUSED** | Deployed and visible, but never starts by itself |
+| `wait_after_last_change_seconds` | 120 | Lets a whole delivery land before the load starts |
+| `min_time_between_triggers_seconds` | 3600 | At most one automatic run per hour, which limits cost |
+| `max_concurrent_runs` | 1 | Two loads never overlap |
+
+**Why it is a separate job:** `retail_e2e` begins by releasing files into the landing volume. An arrival trigger on it
+would start itself again and again. This job only loads what has already landed.
+
+### Result
+Deployed; Databricks reports the trigger as `PAUSED`. The trigger and this job have **not been run**; the notebooks and
+pipelines it uses are the same ones `retail_e2e` runs.
+
+### Where to see it
+Jobs & Pipelines → `[dev …] retail_on_arrival` → Job details → Schedules & Triggers
+
+### Next
+Failure notifications, then Phase 6 — Governance.
