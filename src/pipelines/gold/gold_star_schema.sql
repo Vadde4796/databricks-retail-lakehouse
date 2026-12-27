@@ -11,7 +11,8 @@
 -- Surrogate keys (*_sk) are hashes of the natural key: the same input always gives the same key, so
 -- they stay stable when a materialized view is recomputed. dim_member hashes household_id + valid_from,
 -- because SCD Type 2 gives one household several rows (one per version).
--- Columns are listed explicitly: a new silver column (e.g. payment_method) reaches gold only on purpose.
+-- Columns are listed explicitly: a new silver column reaches gold only on purpose. payment_method, which
+-- the source started sending on 2017-02-15, was added to fact_sales this way.
 
 
 -- ── Dimensions ─────────────────────────────────────────────────────────────────────────────────
@@ -109,11 +110,14 @@ FROM ${source_catalog}.silver.campaign_descriptions;
 -- ── Fact ───────────────────────────────────────────────────────────────────────────────────────
 -- Grain: one product line in one basket. Every key should find its dimension row; the expectations
 -- count (warn) any that don't. A product missing from the product list gets the "Unknown" key -1.
+-- payment_method is 'Not recorded' for sales before 2017-02-15, when the source had no such field;
+-- payment_method_present counts (warns about) any sale from that date on that still lacks one.
 
 CREATE OR REFRESH MATERIALIZED VIEW fact_sales (
-  CONSTRAINT member_found  EXPECT (member_sk IS NOT NULL),
-  CONSTRAINT product_found EXPECT (product_sk <> -1),
-  CONSTRAINT store_found   EXPECT (store_sk IS NOT NULL)
+  CONSTRAINT member_found           EXPECT (member_sk IS NOT NULL),
+  CONSTRAINT product_found          EXPECT (product_sk <> -1),
+  CONSTRAINT store_found            EXPECT (store_sk IS NOT NULL),
+  CONSTRAINT payment_method_present EXPECT (date_key < 20170215 OR payment_method <> 'Not recorded')
 )
 COMMENT 'Sales lines: one product in one basket, keyed to the member version, product, store and date'
 TBLPROPERTIES ('quality' = 'gold')
@@ -130,7 +134,8 @@ AS SELECT
   t.retail_disc,
   t.coupon_disc,
   t.coupon_match_disc,
-  t.retail_disc + t.coupon_disc + t.coupon_match_disc                 AS total_discount
+  t.retail_disc + t.coupon_disc + t.coupon_match_disc                 AS total_discount,
+  coalesce(t.payment_method, 'Not recorded')                          AS payment_method
 FROM ${source_catalog}.silver.transactions t
 LEFT JOIN dim_product p ON p.product_id = t.product_id
 LEFT JOIN dim_store   s ON s.store_id   = t.store_id

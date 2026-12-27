@@ -106,7 +106,8 @@ erDiagram
 
 As built: surrogate keys are `xxhash64` hashes of the natural key; `dim_product` has an "Unknown" row
 (`product_sk = -1`); `fact_sales` also carries `item_units` (NULL for fuel/miscellaneous), `coupon_match_disc` and
-`total_discount`. `payment_method` is added in run-plan step 7.
+`total_discount`. `payment_method` was added after the source started
+sending it on 2017-02-15; earlier sales show `Not recorded`.
 
 ```mermaid
 erDiagram

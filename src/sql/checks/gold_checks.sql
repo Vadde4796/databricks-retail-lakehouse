@@ -14,6 +14,13 @@ FROM retail_dev.gold.fact_sales f JOIN retail_dev.gold.dim_member m USING (membe
 UNION ALL
 SELECT 'daily_sales_by_store total sales', CAST(round(sum(sales), 2) AS STRING) FROM retail_dev.gold.daily_sales_by_store
 UNION ALL
+-- payment_method arrived on 2017-02-15; earlier sales are 'Not recorded'
+SELECT 'bronze lines with payment_method', CAST(count(payment_method) AS STRING) FROM retail_dev.bronze.transactions
+UNION ALL
+SELECT concat('payment method ', payment_method),
+       concat(count(*), ' lines, $', round(sum(sales_value), 2), ', ', min(date_key), ' to ', max(date_key))
+FROM retail_dev.gold.fact_sales GROUP BY payment_method
+UNION ALL
 SELECT concat('top 3 product #', sales_rank), concat(department, ' / ', product_type, ' / $', sales)
 FROM retail_dev.gold.top_products WHERE sales_rank <= 3
 UNION ALL
