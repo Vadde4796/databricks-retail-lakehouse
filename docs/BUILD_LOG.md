@@ -544,7 +544,8 @@ Phase 7 — Dashboard on gold.
 
 ### Result
 Draft created in dev, **not published**. Its queries were run first and match gold: $27,687.04, 844 baskets, 60 members,
-$32.80 per basket. The page itself has not been looked at yet.
+$32.80 per basket. The page was then
+reviewed in the browser: headline numbers and all five charts are right, and choosing East changes total sales to $3,808.49.
 
 ### Next
-Review the page, publish with each viewer's own access, add it to the bundle, take screenshots for the README.
+Publish with each viewer's own access, add it to the bundle, take screenshots for the README.
