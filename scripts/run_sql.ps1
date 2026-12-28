@@ -8,7 +8,7 @@ param(
     [string] $Catalog = 'retail_dev',        # names without a catalog resolve here
     [string] $Warehouse = 'sql_wh'
 )
-$db = 'databricks'
+$db = (Get-Command databricks -ErrorAction Stop).Source
 if ($File) { $Sql = Get-Content $File -Raw -Encoding utf8 }
 
 $list = & $db warehouses list -p $Profile -o json | Out-String | ConvertFrom-Json

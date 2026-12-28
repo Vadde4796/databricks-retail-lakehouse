@@ -115,7 +115,6 @@ erDiagram
   DIM_PRODUCT ||--o{ FACT_SALES : what
   DIM_STORE ||--o{ FACT_SALES : where
   DIM_DATE ||--o{ FACT_SALES : when
-  DIM_CAMPAIGN ||--o{ DIM_MEMBER : "via bridge (targeting)"
   FACT_SALES {
     string basket_id
     bigint member_sk FK
@@ -127,7 +126,7 @@ erDiagram
     double sales_value
     double retail_disc
     double coupon_disc
-    double net_sales
+    double total_discount
     string payment_method
   }
   DIM_MEMBER {
@@ -138,6 +137,7 @@ erDiagram
     string membership_tier
     string region
     string email "masked"
+    string phone "masked"
     timestamp valid_from
     timestamp valid_to
     boolean is_current
@@ -162,7 +162,7 @@ erDiagram
     int date_key PK
     date calendar_date
     string day_of_week
-    int week
+    int week_of_year
     int month
     int quarter
     boolean is_weekend
@@ -185,5 +185,6 @@ Business tables on top (materialized views): `daily_sales_by_store`, `daily_sale
 2. **SCD Type 2 for members.** A move or tier change closes the old row (`valid_to`) and adds a new one.
    Each sale joins to the version current at `transaction_ts`, so history stays accurate.
 3. **IDs as strings.** IDs are labels, not quantities; strings also keep leading zeros.
-4. **Region drives row-level security.** Stores and members carry `region` for the Phase 6 row filter.
-5. **PII in one place.** Email and phone exist only on members, so one column mask protects them everywhere.
+4. **Region drives row-level security.** Stores and members carry `region`; the row filter sits on `daily_sales_by_store`.
+5. **PII in one place.** In gold, email and phone exist only on `dim_member`, where column masks hide them. Bronze and
+   silver keep the real values and are open to engineers only.
