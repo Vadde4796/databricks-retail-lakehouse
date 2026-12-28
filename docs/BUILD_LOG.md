@@ -509,12 +509,16 @@ The regional manager test was skipped, so the region filter is confirmed only fo
 
 ### Step 3: labels and audit
 
-**Status (2026-12-27): scripts written, not run yet.**
+**Status (2026-12-27): labels added and audit run in `retail_dev`.**
 - `setup/03_pii_tags.sql` tags email, phone and zip code with `pii` in bronze, silver and gold.
 - `src/sql/checks/access_audit.sql` lists the tagged columns and their masks, the row filters, and each group's rights.
 - All 34 tables and views already have a description.
 
+**Audit result:** 9 labelled columns; email and phone in gold are masked, bronze and silver have no masks because only
+engineers can read them. Zip code in gold is labelled but not masked, so analysts can see it. One row filter, on
+`daily_sales_by_store`. Every group has exactly the rights listed in `setup/02_grants.sql`.
+
 The account-wide audit log (`system.access`) is not used: reading it needs a grant from an account admin.
 
 ### Next
-Run step 3, then Phase 7: the dashboard.
+Phase 7 — Dashboard on gold.
