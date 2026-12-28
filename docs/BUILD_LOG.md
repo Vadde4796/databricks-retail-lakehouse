@@ -471,7 +471,7 @@ another catalog. The edited notebooks have not been run yet; the next load will 
 
 ### Step 2: groups, column masks and row filter
 
-**Status (2026-12-27): code written, not deployed or applied.** The groups below have to exist first.
+**Status (2026-12-27): code written, not deployed or applied.** The groups and the test user exist, and their members were checked.
 
 | Group | Reads | Email and phone | Stores |
 |---|---|---|---|
