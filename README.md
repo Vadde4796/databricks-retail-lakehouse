@@ -84,6 +84,8 @@ and member lifetime value. Columns, source entities and design decisions: [docs/
 
 ## Problems solved along the way
 
+The full story, phase by phase: [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
+
 - **Fuel looked like the best-selling item.** The source records fuel in very large quantities: 175 fuel lines added up
   to about 2 million "units". Gold keeps the raw quantity and adds `item_units`, which leaves fuel out.
 - **Some sales pointed to products that don't exist.** An inner join would have dropped them without warning. They now
@@ -104,7 +106,7 @@ and member lifetime value. Columns, source entities and design decisions: [docs/
 | PII readers (added to another group) | – | Visible | – |
 | Regional managers | Daily store sales only | No access | Own region |
 
-Tested by signing in as a separate user in each role. The dashboard runs with each viewer's own permissions, so the same
+Tested by signing in as a separate user as an analyst, a PII reader and the East manager. The dashboard runs with each viewer's own permissions, so the same
 rules apply there.
 
 ## Orchestration
@@ -128,7 +130,7 @@ src/sql/           data-quality checks, access tests, load audit view
 src/dashboards/    dashboard definition
 setup/             catalog, access functions, grants, PII tags
 scripts/           data sampling and a small SQL runner
-docs/              data model
+docs/              data model and build log
 ```
 
 ## Run it yourself

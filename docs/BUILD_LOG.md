@@ -15,8 +15,8 @@ A clean, repeatable foundation: CLI access, a version-controlled project, and an
 
 ### What was done
 1. **Databricks CLI** (v1.28) installed with `winget`.
-2. **Authentication** with a personal access token stored in profile `azure-retail` in `~/.databrickscfg`
-   (14-day lifetime, outside the repo).
+2. **Authentication** with a personal access token stored in profile `azure-retail` in `~/.databrickscfg`,
+   outside the repo.
 3. **Workspace checks** — workspace admin with `CREATE_CATALOG`; metastore uses **Default Storage**
    (Databricks-managed storage, no external location); one serverless SQL warehouse, `sql_wh` (2X-Small,
    auto-stop 10 min).
@@ -488,8 +488,14 @@ another catalog. The edited notebooks have not been run yet; the next load will 
 sales lose their store without any error. Only columns and tables that nothing else reads are protected.
 
 **Problem: the account console refused the everyday login.** It is a personal Microsoft account, which Entra ID holds as
-an external user (`#EXT#` in its user principal name). Fix: a separate directory user used only for account tasks and protected by multi-factor sign-in.
+an external user (`#EXT#` in its user principal name). Fix: a separate
+directory user, used only for account tasks and protected by multi-factor sign-in.
 
+#### Users and groups
+Created by hand, because groups belong to the Databricks account and not to one workspace:
+- Seven account groups, named exactly as in the table above.
+- A test user without any admin role, added to the workspace as a normal user and to `retail_analysts`.
+- The project owner in `retail_engineers`; without that, `daily_sales_by_store` shows no rows.
 
 #### Applied
 1. Ran `setup/01_access_functions.sql`.
@@ -544,8 +550,7 @@ Phase 7 — Dashboard on gold.
 
 ### Result
 Published in dev and shared as view-only with `retail_analysts` and `retail_engineers`. Queries run with **each viewer's own access** (`embed_credentials: false`), so masks, filters and grants still apply. No scheduled refresh. Its queries were run first and match gold: $27,687.04, 844 baskets, 60 members,
-$32.80 per basket. The page was then
-reviewed in the browser: headline numbers and all five charts are right, and choosing East changes total sales to $3,808.49.
+$32.80 per basket. The page was then reviewed in the browser: headline numbers and all five charts are right, and choosing East changes total sales to $3,808.49.
 
 ### Next
 Take screenshots for the README, add the dashboard to the bundle.
