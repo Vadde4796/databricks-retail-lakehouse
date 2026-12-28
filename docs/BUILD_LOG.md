@@ -543,9 +543,9 @@ Phase 7 — Dashboard on gold.
 | Fuel would lead the top products | Fuel and miscellaneous lines are left out of that chart only |
 
 ### Result
-Draft created in dev, **not published**. Its queries were run first and match gold: $27,687.04, 844 baskets, 60 members,
+Published in dev and shared as view-only with `retail_analysts` and `retail_engineers`. Queries run with **each viewer's own access** (`embed_credentials: false`), so masks, filters and grants still apply. No scheduled refresh. Its queries were run first and match gold: $27,687.04, 844 baskets, 60 members,
 $32.80 per basket. The page was then
 reviewed in the browser: headline numbers and all five charts are right, and choosing East changes total sales to $3,808.49.
 
 ### Next
-Publish with each viewer's own access, add it to the bundle, take screenshots for the README.
+Take screenshots for the README, add the dashboard to the bundle.
