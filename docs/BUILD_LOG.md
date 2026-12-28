@@ -471,7 +471,7 @@ another catalog. The edited notebooks have not been run yet; the next load will 
 
 ### Step 2: groups, column masks and row filter
 
-**Status (2026-12-27): applied to `retail_dev` and tested as an analyst and a PII reader** (`src/sql/checks/access_tests.sql`).
+**Status (2026-12-27): applied to `retail_dev` and tested in all three roles** (`src/sql/checks/access_tests.sql`).
 
 | Group | Reads | Email and phone | Stores |
 |---|---|---|---|
@@ -503,9 +503,10 @@ an external user (`#EXT#` in its user principal name). Fix: a separate directory
 |---|---|---|---|
 | `retail_analysts` | ✅ Masked | ✅ All 4 regions | ✅ Refused |
 | Also in `retail_pii_readers` | ✅ Real values | Not rerun | ✅ Refused |
-| `retail_managers_east` only | Not tested | Not tested | Not tested |
+| `retail_managers_east` only | ✅ Refused | ✅ East only | ✅ Refused |
 
-The regional manager test was skipped, so the region filter is confirmed only for people who may see every region.
+The same query returned four regions to an analyst and one to the East manager. Afterwards the test user was put back
+to a plain analyst.
 
 ### Step 3: labels and audit
 
