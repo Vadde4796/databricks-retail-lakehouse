@@ -471,7 +471,7 @@ another catalog. The edited notebooks have not been run yet; the next load will 
 
 ### Step 2: groups, column masks and row filter
 
-**Status (2026-12-27): code written, not deployed or applied.** The groups and the test user exist, and their members were checked.
+**Status (2026-12-27): applied to `retail_dev`; tests as the test user still to do** (`src/sql/checks/access_tests.sql`).
 
 | Group | Reads | Email and phone | Stores |
 |---|---|---|---|
@@ -491,11 +491,12 @@ sales lose their store without any error. Only columns and tables that nothing e
 an external user (`#EXT#` in its user principal name). Fix: a separate directory user used only for account tasks and protected by multi-factor sign-in.
 
 
-#### After that
-1. Run `setup/01_access_functions.sql`.
-2. Deploy the bundle and run the gold pipeline.
-3. Run `setup/02_grants.sql`.
-4. Test: total sales still $27,687.04. As the test user: masked contacts as analyst, real ones once also in
+#### Applied
+1. Ran `setup/01_access_functions.sql`.
+2. Deployed the bundle and ran the gold pipeline: 8,408 sales rows, $27,687.04, no sale without a member or store.
+   All 120 member rows show masked contacts to an engineer who is not in `retail_pii_readers`.
+3. Ran `setup/02_grants.sql` and read the grants back.
+4. **Still to do:** total sales still $27,687.04. As the test user: masked contacts as analyst, real ones once also in
    `retail_pii_readers`, one region only as East manager (in no other group), and bronze and silver refused.
 
 ### Next
