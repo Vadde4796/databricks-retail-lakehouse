@@ -523,3 +523,28 @@ The account-wide audit log (`system.access`) is not used: reading it needs a gra
 
 ### Next
 Phase 7 — Dashboard on gold.
+
+---
+
+## Phase 7 — Dashboard
+
+**Goal:** one page that answers the everyday questions from gold: how much, where, what and how people pay.
+
+### What was done
+- `src/dashboards/retail_sales.lvdash.json`: the dashboard as code. Four headline numbers, sales per day, sales by region,
+  department and payment method, the top 10 products, and filters for date and region.
+- Three datasets, all at sales-line level with a date and a region, so both filters work on every chart.
+- Table names carry no catalog; it is set when the dashboard is created (`dataset_catalog`, `dataset_schema`).
+
+### Problems and fixes
+| Problem | Fix |
+|---|---|
+| `dataset_catalog` in the request body was ignored with only a warning, so the charts would not have found their tables | It is a URL parameter. Sent it that way together with the dashboard content, then read it back from all three datasets |
+| Fuel would lead the top products | Fuel and miscellaneous lines are left out of that chart only |
+
+### Result
+Draft created in dev, **not published**. Its queries were run first and match gold: $27,687.04, 844 baskets, 60 members,
+$32.80 per basket. The page itself has not been looked at yet.
+
+### Next
+Review the page, publish with each viewer's own access, add it to the bundle, take screenshots for the README.

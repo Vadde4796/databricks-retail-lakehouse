@@ -1,0 +1,844 @@
+{
+  "datasets": [
+    {
+      "name": "sales",
+      "displayName": "Sales lines",
+      "queryLines": [
+        "-- One row per sales line, with everything the page filters and groups by.\n",
+        "WITH ranked AS (\n",
+        "  SELECT p.department, row_number() OVER (ORDER BY sum(f.sales_value) DESC) AS dept_rank\n",
+        "  FROM gold.fact_sales f JOIN gold.dim_product p ON p.product_sk = f.product_sk\n",
+        "  GROUP BY p.department\n",
+        ")\n",
+        "SELECT\n",
+        "  d.calendar_date,\n",
+        "  s.region,\n",
+        "  CASE WHEN r.dept_rank > 7 THEN 'Other'\n",
+        "       WHEN p.department = 'DRUG GM' THEN 'Drug and general'\n",
+        "       WHEN p.department = 'MEAT-PCKGD' THEN 'Packaged meat'\n",
+        "       ELSE initcap(p.department) END AS department,\n",
+        "  f.basket_id,\n",
+        "  m.household_id,\n",
+        "  f.sales_value\n",
+        "FROM gold.fact_sales f\n",
+        "JOIN gold.dim_date d ON d.date_key = f.date_key\n",
+        "JOIN gold.dim_store s ON s.store_sk = f.store_sk\n",
+        "JOIN gold.dim_product p ON p.product_sk = f.product_sk\n",
+        "JOIN gold.dim_member m ON m.member_sk = f.member_sk\n",
+        "JOIN ranked r ON r.department = p.department\n"
+      ],
+      "columns": [
+        {
+          "displayName": "avg_basket",
+          "description": "Sales per basket",
+          "expression": "SUM(`sales_value`) / COUNT(DISTINCT `basket_id`)"
+        }
+      ]
+    },
+    {
+      "name": "payments",
+      "displayName": "Sales with a payment method",
+      "queryLines": [
+        "-- The source has sent payment_method since 2017-02-15; earlier sales are left out.\n",
+        "SELECT d.calendar_date, s.region, f.payment_method, f.sales_value\n",
+        "FROM gold.fact_sales f\n",
+        "JOIN gold.dim_date d ON d.date_key = f.date_key\n",
+        "JOIN gold.dim_store s ON s.store_sk = f.store_sk\n",
+        "JOIN gold.dim_product p ON p.product_sk = f.product_sk\n",
+        "WHERE f.payment_method <> 'Not recorded'\n"
+      ]
+    },
+    {
+      "name": "top_products",
+      "displayName": "Top 10 products",
+      "queryLines": [
+        "-- Ten best-selling products overall. Fuel and miscellaneous lines are not items, so they are left out.\n",
+        "WITH best AS (\n",
+        "  SELECT f.product_sk\n",
+        "  FROM gold.fact_sales f JOIN gold.dim_product p ON p.product_sk = f.product_sk\n",
+        "  WHERE NOT p.is_non_merchandise AND p.product_sk <> -1\n",
+        "  GROUP BY f.product_sk ORDER BY sum(f.sales_value) DESC, f.product_sk LIMIT 10\n",
+        ")\n",
+        "SELECT d.calendar_date, s.region, concat(initcap(p.product_type), ' (', p.product_id, ')') AS product, f.sales_value\n",
+        "FROM gold.fact_sales f\n",
+        "JOIN gold.dim_date d ON d.date_key = f.date_key\n",
+        "JOIN gold.dim_store s ON s.store_sk = f.store_sk\n",
+        "JOIN gold.dim_product p ON p.product_sk = f.product_sk\n",
+        "JOIN best b ON b.product_sk = f.product_sk\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Sales overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Retail sales overview\n",
+                "Built on the gold layer. Date and region filters apply to every chart."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_date",
+            "queries": [
+              {
+                "name": "filter_date_sales",
+                "query": {
+                  "datasetName": "sales",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "calendar_date",
+                      "expression": "`calendar_date`"
+                    },
+                    {
+                      "name": "calendar_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "filter_date_payments",
+                "query": {
+                  "datasetName": "payments",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "calendar_date",
+                      "expression": "`calendar_date`"
+                    },
+                    {
+                      "name": "calendar_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "filter_date_top_products",
+                "query": {
+                  "datasetName": "top_products",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "calendar_date",
+                      "expression": "`calendar_date`"
+                    },
+                    {
+                      "name": "calendar_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "frame": {
+                "showTitle": true,
+                "title": "Date"
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "calendar_date",
+                    "displayName": "Date",
+                    "queryName": "filter_date_sales"
+                  },
+                  {
+                    "fieldName": "calendar_date",
+                    "displayName": "Date",
+                    "queryName": "filter_date_payments"
+                  },
+                  {
+                    "fieldName": "calendar_date",
+                    "displayName": "Date",
+                    "queryName": "filter_date_top_products"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_region",
+            "queries": [
+              {
+                "name": "filter_region_sales",
+                "query": {
+                  "datasetName": "sales",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "filter_region_payments",
+                "query": {
+                  "datasetName": "payments",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "filter_region_top_products",
+                "query": {
+                  "datasetName": "top_products",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "showTitle": true,
+                "title": "Region"
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "filter_region_sales"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "filter_region_payments"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "filter_region_top_products"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "total_sales",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(sales_value)",
+                      "expression": "SUM(`sales_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "showTitle": true,
+                "title": "Total sales"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(sales_value)",
+                  "displayName": "Total sales",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "baskets",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "baskets",
+                      "expression": "COUNT(DISTINCT `basket_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "showTitle": true,
+                "title": "Baskets"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "baskets",
+                  "displayName": "Baskets"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 3,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "members",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "members",
+                      "expression": "COUNT(DISTINCT `household_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "showTitle": true,
+                "title": "Members who shopped"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "members",
+                  "displayName": "Members who shopped"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "avg_basket",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "measure(avg_basket)",
+                      "expression": "MEASURE(`avg_basket`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "showTitle": true,
+                "title": "Average basket"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(avg_basket)",
+                  "displayName": "Average basket",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "daily_sales",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "daily(calendar_date)",
+                      "expression": "DATE_TRUNC(\"DAY\", `calendar_date`)"
+                    },
+                    {
+                      "name": "sum(sales_value)",
+                      "expression": "SUM(`sales_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "showTitle": true,
+                "title": "Sales per day"
+              },
+              "mark": {
+                "colors": [
+                  "#257DE0"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(calendar_date)",
+                  "displayName": "Date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(sales_value)",
+                  "displayName": "Sales",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "by_region",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "sum(sales_value)",
+                      "expression": "SUM(`sales_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "showTitle": true,
+                "title": "Sales by region",
+                "showDescription": true,
+                "description": "All regions the viewer may see"
+              },
+              "mark": {
+                "colors": [
+                  "#257DE0"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(sales_value)",
+                  "displayName": "Sales",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "region",
+                  "displayName": "Sales by region",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "by_department",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "department",
+                      "expression": "`department`"
+                    },
+                    {
+                      "name": "sum(sales_value)",
+                      "expression": "SUM(`sales_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "showTitle": true,
+                "title": "Sales by department",
+                "showDescription": true,
+                "description": "Seven largest departments, the rest as Other"
+              },
+              "mark": {
+                "colors": [
+                  "#257DE0"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(sales_value)",
+                  "displayName": "Sales",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "department",
+                  "displayName": "Sales by department",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 10,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "by_payment",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "payment_method",
+                      "expression": "`payment_method`"
+                    },
+                    {
+                      "name": "sum(sales_value)",
+                      "expression": "SUM(`sales_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "showTitle": true,
+                "title": "Sales by payment method",
+                "showDescription": true,
+                "description": "Recorded since Feb 15, 2017"
+              },
+              "mark": {
+                "colors": [
+                  "#257DE0"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(sales_value)",
+                  "displayName": "Sales",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "payment_method",
+                  "displayName": "Sales by payment method",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "by_product",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "top_products",
+                  "fields": [
+                    {
+                      "name": "product",
+                      "expression": "`product`"
+                    },
+                    {
+                      "name": "sum(sales_value)",
+                      "expression": "SUM(`sales_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 products",
+                "showDescription": true,
+                "description": "Best sellers overall, without fuel"
+              },
+              "mark": {
+                "colors": [
+                  "#257DE0"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(sales_value)",
+                  "displayName": "Sales",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "product",
+                  "displayName": "Top 10 products",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 16,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}
