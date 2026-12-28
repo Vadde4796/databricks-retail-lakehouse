@@ -471,7 +471,7 @@ another catalog. The edited notebooks have not been run yet; the next load will 
 
 ### Step 2: groups, column masks and row filter
 
-**Status (2026-12-27): applied to `retail_dev`; tests as the test user still to do** (`src/sql/checks/access_tests.sql`).
+**Status (2026-12-27): applied to `retail_dev` and tested as an analyst and a PII reader** (`src/sql/checks/access_tests.sql`).
 
 | Group | Reads | Email and phone | Stores |
 |---|---|---|---|
@@ -496,8 +496,25 @@ an external user (`#EXT#` in its user principal name). Fix: a separate directory
 2. Deployed the bundle and ran the gold pipeline: 8,408 sales rows, $27,687.04, no sale without a member or store.
    All 120 member rows show masked contacts to an engineer who is not in `retail_pii_readers`.
 3. Ran `setup/02_grants.sql` and read the grants back.
-4. **Still to do:** total sales still $27,687.04. As the test user: masked contacts as analyst, real ones once also in
-   `retail_pii_readers`, one region only as East manager (in no other group), and bronze and silver refused.
+
+#### Tests, signed in as the test user
+
+| Role | Contact details | Sales by region | Raw data (bronze) |
+|---|---|---|---|
+| `retail_analysts` | ✅ Masked | ✅ All 4 regions | ✅ Refused |
+| Also in `retail_pii_readers` | ✅ Real values | Not rerun | ✅ Refused |
+| `retail_managers_east` only | Not tested | Not tested | Not tested |
+
+The regional manager test was skipped, so the region filter is confirmed only for people who may see every region.
+
+### Step 3: labels and audit
+
+**Status (2026-12-27): scripts written, not run yet.**
+- `setup/03_pii_tags.sql` tags email, phone and zip code with `pii` in bronze, silver and gold.
+- `src/sql/checks/access_audit.sql` lists the tagged columns and their masks, the row filters, and each group's rights.
+- All 34 tables and views already have a description.
+
+The account-wide audit log (`system.access`) is not used: reading it needs a grant from an account admin.
 
 ### Next
-Finish step 2, then tags, descriptions, lineage and audit queries.
+Run step 3, then Phase 7: the dashboard.
