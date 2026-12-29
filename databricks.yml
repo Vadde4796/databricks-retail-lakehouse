@@ -17,10 +17,6 @@ variables:
   landing_volume_path:
     description: Root folder of the landing volume
     default: /Volumes/${var.catalog}/landing/raw_files
-  warehouse_id:
-    description: Serverless SQL warehouse used for SQL tasks, looked up by name (2X-Small, auto-stops after 10 min)
-    lookup:
-      warehouse: sql_wh
   alert_email:
     # No default, so no address is stored in the repo. Set it in .databricks/bundle/dev/variable-overrides.json
     # (ignored by Git) as {"alert_email": "you@example.com"}, or pass --var="alert_email=..." when deploying.
@@ -34,3 +30,12 @@ targets:
       profile: azure-retail      # the workspace address comes from this profile in ~/.databrickscfg
     variables:
       catalog: retail_dev
+
+  # Deployed only by azure-pipelines.yml, as the production service principal, which then also runs everything.
+  # The workspace address and the sign-in come from the pipeline, so neither is stored here.
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: retail_prod

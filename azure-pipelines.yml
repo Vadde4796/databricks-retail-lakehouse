@@ -1,0 +1,104 @@
+# CI/CD for the retail lakehouse (Azure DevOps, reading the GitHub repo)
+#
+#   pull request   -> Check                                   no sign-in, no secrets
+#   merge to main  -> Check -> Validate -> approval -> Deploy to prod
+#
+# Dev is deployed by hand and is where changes are tested before merging. Nothing here runs a job or a pipeline:
+# a deploy only updates their definitions, and schedules and triggers stay paused.
+#
+# Needed in Azure DevOps:
+#   - service connection to Azure for the production service principal (workload identity federation, no secret)
+#   - variable group "retailProdVariables": DATABRICKS_HOST, ALERT_EMAIL
+#   - environment "retail-prod" with an approval check
+
+trigger:
+  branches:
+    include: [main]
+  paths:
+    exclude: [docs, README.md]
+
+pr:
+  branches:
+    include: [main]
+
+variables:
+  serviceConnection: bu1-team1-prod-svc-conn
+  cliVersion: v1.28.0          # same version as on the development machine
+  databricksResource: 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d   # Azure's fixed ID for Databricks, the same for everyone
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Check
+    jobs:
+      - job: check
+        displayName: Offline checks
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.11"
+          - script: |
+              python -m pip install --quiet pyyaml==6.0.2
+              python scripts/ci_checks.py
+            displayName: Files parse, schedules paused, nothing private
+
+  - stage: Validate
+    displayName: Validate against prod
+    dependsOn: Check
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    variables:
+      - group: retailProdVariables
+    jobs:
+      - job: validate
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - task: AzureCLI@2
+            displayName: databricks bundle validate
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                curl -fsSL "https://raw.githubusercontent.com/databricks/setup-cli/$(cliVersion)/install.sh" | sh
+                # Short-lived token, kept inside this step
+                export DATABRICKS_TOKEN=$(az account get-access-token --resource $(databricksResource) --query accessToken -o tsv)
+                databricks bundle validate -t prod
+            env:
+              DATABRICKS_HOST: $(DATABRICKS_HOST)
+              BUNDLE_VAR_alert_email: $(ALERT_EMAIL)
+
+  - stage: DeployProd
+    displayName: Deploy to prod
+    dependsOn: Validate
+    condition: succeeded()
+    variables:
+      - group: retailProdVariables
+    jobs:
+      - deployment: deploy
+        displayName: Deploy after approval
+        environment: retail-prod        # the approval is set on this environment
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  persistCredentials: false
+                - task: AzureCLI@2
+                  displayName: databricks bundle deploy
+                  inputs:
+                    azureSubscription: $(serviceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      curl -fsSL "https://raw.githubusercontent.com/databricks/setup-cli/$(cliVersion)/install.sh" | sh
+                      export DATABRICKS_TOKEN=$(az account get-access-token --resource $(databricksResource) --query accessToken -o tsv)
+                      databricks bundle deploy -t prod
+                  env:
+                    DATABRICKS_HOST: $(DATABRICKS_HOST)
+                    BUNDLE_VAR_alert_email: $(ALERT_EMAIL)
