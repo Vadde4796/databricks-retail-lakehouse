@@ -5,7 +5,8 @@ through bronze, silver and gold layers, and end in a star schema and a dashboard
 and access control along the way.
 
 **Stack:** Azure Databricks (serverless) · Unity Catalog · Lakeflow pipelines and Jobs · Auto Loader · Delta Lake ·
-SQL and PySpark · Databricks Asset Bundles · AI/BI dashboards
+SQL and PySpark · Databricks Asset Bundles · AI/BI dashboards ·
+Azure DevOps
 
 ## Architecture
 
@@ -51,6 +52,7 @@ flowchart LR
 | Modelling | Star schema with hash surrogate keys and an "Unknown" row for orphan keys |
 | Orchestration | Parameterised job with parallel tasks, retries and failure emails; a scheduled producer and a file-arrival consumer |
 | Governance | Group-based grants, column masks on contact details, a row filter by region, PII tags and an access audit |
+| CI/CD | Automatic checks on every pull request; deployment to production only after a manual approval |
 | Engineering | Pipelines, jobs and access rules kept as code, with no workspace address or credentials in the repo |
 
 ## Results
@@ -94,6 +96,9 @@ The full story, phase by phase: [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
   Valid and invalid copies are now compared separately.
 - **One basket had several payment methods.** The simulator assigned the method per line instead of per basket. The
   affected files were archived and corrected, and only those days were reloaded.
+- **The first production deploy failed after validation had passed.** Validation checks the settings, not every
+  permission, and the deployment identity had no access to the production catalog. It was given access to that one
+  catalog, and only the failed stage was rerun: it kept the two jobs already created and added the other six resources.
 - **A row filter could have damaged the sales table.** The pipeline reads the store dimension to build `fact_sales`, so a
   filter there might hide rows from the pipeline itself. The filter sits on a final report table that nothing else reads.
 
@@ -119,18 +124,42 @@ rules apply there.
 
 The schedule and the trigger are deployed but paused, so the demo workspace costs nothing when idle.
 
+## CI/CD
+
+```mermaid
+flowchart LR
+  PR["Pull request"] --> C1["Check"]
+  C1 --> M["Merge to main"]
+  M --> C2["Check"]
+  C2 --> V["Validate<br/>against prod"]
+  V --> A{"Manual<br/>approval"}
+  A --> P["Deploy<br/>to prod"]
+```
+
+Azure DevOps reads this repo and runs [azure-pipelines.yml](azure-pipelines.yml):
+
+- **Check:** files parse, every schedule and trigger is paused, and no secrets, email addresses or workspace addresses
+  are in the repo ([scripts/ci_checks.py](scripts/ci_checks.py)). It needs no sign-in, so it is safe for pull requests.
+- **Validate:** checks the bundle against the production workspace without changing anything.
+- **Deploy:** waits for an approval, then creates or updates the pipelines and jobs. It does not run them.
+
+The deployment signs in as a service principal through workload identity federation, so no password or token is stored.
+Development and production use separate workspaces and catalogs. Production has been deployed but not loaded yet; the
+results above come from development.
+
 ## Repository layout
 
 ```
-databricks.yml     bundle settings and targets
-resources/         pipelines and jobs
-src/notebooks/     source simulator, COPY INTO and Auto Loader
-src/pipelines/     bronze, silver and gold pipeline code
-src/sql/           data-quality checks, access tests, load audit view
-src/dashboards/    dashboard definition
-setup/             catalog, access functions, grants, PII tags
-scripts/           data sampling and a small SQL runner
-docs/              data model and build log
+databricks.yml       bundle settings and targets (dev, prod)
+azure-pipelines.yml  checks, validation and deployment
+resources/           pipelines and jobs
+src/notebooks/       source simulator, COPY INTO and Auto Loader
+src/pipelines/       bronze, silver and gold pipeline code
+src/sql/             data-quality checks, access tests, load audit view
+src/dashboards/      dashboard definition
+setup/               catalog, access functions, grants, PII tags
+scripts/             data sampling, CI checks and a small SQL runner
+docs/                data model and build log
 ```
 
 ## Run it yourself
@@ -155,7 +184,7 @@ The SQL files can be run with `scripts/run_sql.ps1 -File <path>` or pasted into 
 
 ## Next
 
-- CI/CD with Azure DevOps: checks on every pull request, deployment to production after approval
+- First production load
 - Dashboard deployed with the bundle
 
 ## Data credit
