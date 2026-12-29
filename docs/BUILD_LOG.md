@@ -554,3 +554,34 @@ $32.80 per basket. The page was then reviewed in the browser: headline numbers a
 
 ### Next
 Take screenshots for the README, add the dashboard to the bundle.
+
+---
+
+## Phase 9 — CI/CD with Azure DevOps
+
+**Goal:** every change is checked automatically, and production changes only after a person approves.
+
+### What was done
+- `databricks.yml`: a `prod` target that uses the `retail_prod` catalog.
+- `scripts/ci_checks.py`: files parse, every schedule and trigger is paused, nothing private is in the repo.
+- `azure-pipelines.yml`: three stages, Check → Validate against prod → Deploy to prod.
+- Azure DevOps reads this repo through its GitHub App, installed on this one repository only.
+- The deploy signs in as a service principal through workload identity federation, so no password is stored.
+
+| Event | Check | Validate against prod | Deploy to prod |
+|---|---|---|---|
+| Pull request | Runs | Skipped | Skipped |
+| Merge to `main` | Runs | Runs | Waits for approval |
+
+### Problems and fixes
+| Problem | Fix |
+|---|---|
+| The first deploy failed: the service principal had no `USE CATALOG` on `retail_prod`. Validation had passed, because it checks the settings, not every permission | Gave it `ALL PRIVILEGES` on that one catalog, then reran only the failed stage |
+| The failed run had already created 2 of the 8 resources | Nothing to clean up: the rerun kept those 2 and created the other 6 |
+
+### Result (2026-12-28)
+Pull request 1 passed (38 files, 0 problems). After the merge and approval, 3 pipelines and 5 jobs exist in production.
+They have not been run, no data is loaded, and the schedule and file trigger are paused.
+
+### Next
+First production load.
